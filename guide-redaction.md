@@ -54,6 +54,9 @@ Vidéo de présentation : dans `videos` (lien YouTube ou Vimeo), pas dans la des
 ## Données techniques
 
 - Recopie le tableau du fabricant dans la grille : une ligne par caractéristique, une valeur par taille, dans l'ordre des tailles.
+- **Voile (consigne de Timothée du 2026-12-01)** : seulement ces lignes : nombre de cellules, surface, envergure, allongement (à plat,
+  et projetés si le fabricant les donne), corde, poids, PTV, homologation. Rien d'autre dans la grille d'une voile (vitesses, finesse,
+  suspentes, élévateurs… vont dans le texte s'ils comptent).
 - Utilise les clés du référentiel (`caracteristiques`) ; une ligne sans clé passe en `autre` avec un libellé clair, unité comprise.
 - Valeur identique pour toutes les tailles : la répéter dans **chaque colonne** (sur mobile, chaque taille lit sa propre colonne).
 - **Matériaux** (tissus, structure, suspentes) : jamais dans la grille ni dans `tech.autres` (demande de Bastien du 2026-11-26).

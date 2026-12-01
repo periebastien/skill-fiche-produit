@@ -1,6 +1,6 @@
 ---
 name: fiche-produit
-description: Créer une fiche produit en brouillon sur la boutique Plaine Altitude (WooCommerce) à partir de la page web ou du PDF d'un fabricant de parapente (voile, sellette, secours, casque, sac, électronique, accessoire), en posant à l'utilisateur les questions de vente (photos, prix, disponibilité, ancien modèle) avant l'envoi. Utiliser dès qu'on donne un lien de fabricant, un PDF de produit, ou qu'on demande de « créer la fiche », « ajouter le produit », « faire la fiche de la … ».
+description: Créer une fiche produit en brouillon sur la boutique Plaine Altitude (WooCommerce) à partir de la page web ou du PDF d'un fabricant de parapente (voile, sellette, secours, casque, sac, électronique, accessoire), en posant à l'utilisateur les questions de vente (photos, prix, disponibilité, ancien modèle) avant l'envoi. Utiliser dès qu'on donne un lien de fabricant, un PDF de produit, ou qu'on demande de « créer la fiche », « ajouter le produit », « faire la fiche de la … ». Aussi pour agir sur des fiches déjà en ligne, même faites à la main : ventes croisées, prix et promotions, stock, ajout de tailles ou de coloris, sur une fiche, une liste ou toute une catégorie (« mets l'auto-stop en vente croisée sur toutes les voiles en C »).
 ---
 
 # Créer une fiche produit Plaine Altitude
@@ -65,17 +65,20 @@ justifie dans la source : « homologué EN D selon le tableau d'Ozone ») :
   la source si elle en donne une autre ; à valider ;
 - **tailles** vendues (toutes celles du fabricant, ou seulement certaines ?) ;
 - **état** : neuve, en général ; démo ou occasion se font plutôt à la main.
+- **déclinaison affichée d'office** : rien à demander, le serveur prend la moins chère ; à prix égal, celle du coloris de l'image
+  principale (d'où l'importance de bien choisir l'image principale à l'étape 5).
 
 ### 4 bis. Coloris : nom du fabricant et pastille
-Chaque coloris devient une valeur propre au produit, avec le **nom donné par le fabricant** (page, affiche, PDF, données de la page :
-« Lou », « Sky », « Fire », pas « Bleu ») et une pastille :
+Chaque coloris devient une valeur propre au produit, nommé **« Modèle + coloris du fabricant »** (consigne de Timothée du
+2026-12-01) : « Adam Spot 2 Jasper », « Zeno 2 Lou » ; le coloris est celui du fabricant (page, affiche, PDF, données de la page :
+« Lou », « Sky », « Fire », pas « Bleu »). Avec une pastille :
 - **voile** : une étiquette de **trois bandes** horizontales, aux trois couleurs principales de la voile (la couleur dominante en
   haut, puis les deux suivantes) ;
 - **sellette, casque, sac, autres** : une pastille de couleur simple (une couleur, ou deux pour un bicolore) avec le nom.
 Méthode :
 1. Relève chaque coloris standard du fabricant (les coloris personnalisés sur mesure ne sont pas déclinés, sauf demande) : son nom,
    son code s'il y en a un, et la photo qui le montre le mieux (vue du produit seul, de préférence).
-2. Écris `coloris.json` : `[{ "nom": "Lou", "code": "LOU", "image": "<adresse de la photo>" }]`, puis
+2. Écris `coloris.json` : `[{ "nom": "Zeno 2 Lou", "code": "LOU", "image": "<adresse de la photo>" }]`, puis
    `node client.mjs coloris coloris.json <famille>` : le serveur relève les couleurs dominantes de chaque photo (fond écarté, ombres
    regroupées), écrites dans `proposees`. Aucune page ne s'ouvre encore (les pastilles ne sont pas choisies) : n'en parle pas.
 3. Choisis les couleurs de chaque pastille (`couleurs` : 3 pour une voile, 1 ou 2 sinon), en regardant aussi la photo toi-même :
@@ -87,6 +90,12 @@ Méthode :
    (`declinaisons.coloris` : `nom` et `couleurs`).
 
 ### 5. Photos : lesquelles et dans quel ordre
+0. **Demande d'abord** (outil de questions) si Hervé télécharge lui-même les photos en carré dans
+   `Documents/PRODUITS/<MARQUE>/<MODELE>/800x800` : si oui, prends les fichiers de ce dossier (chemins dans `photos.txt`) et ne
+   cherche rien en ligne. Sinon, cherche-les chez le fabricant ; pour un site qui bloque les téléchargements (`curl` refusé, page vide),
+   passe par Chrome (navigateur de l'utilisateur) pour lire la page et les adresses des photos.
+   Règles (consignes de Timothée du 2026-12-01) : photos **toujours carrées**, recadrées en zoomant et **centrées sur le produit**,
+   avec une marge blanche minimale seulement si c'est nécessaire ; **jamais d'image générée** (encore moins pour l'image principale).
 1. Écris `photos.txt` : une photo par ligne, adresse de la **plus grande version** (ou chemin d'un fichier du poste, espaces
    permis), puis une note courte (« coloris Bleu », « en vol », « détail élévateurs »).
 2. `node client.mjs planche photos.txt "<produit> : photos trouvées"` : la page numérotée s'ouvre dans le navigateur, avec la taille
@@ -94,14 +103,17 @@ Méthode :
 3. Propose une sélection : l'image principale (le produit entier, de préférence sur fond blanc, grande), une photo par coloris,
    puis les plus parlantes ; une à trois photos pour la description (détails qui illustrent une section), sans doublon de vue.
    Pas besoin de tout prendre : dix à vingt photos suffisent.
-4. Demande à l'utilisateur, en texte libre : « Quelles photos, dans quel ordre ? (ex. 3, 1, 7, 12) », et lesquelles vont dans la
-   description. Signale les photos petites ou floues.
+4. **Toujours demander l'image principale** (la plus belle photo, choix unique par l'outil de questions, ta proposition en premier),
+   puis les photos à garder et leur ordre **par listes à cocher** (outil de questions en choix multiples, quatre photos par question
+   au plus, en plusieurs questions si besoin ; ton ordre proposé en premier), puis celles qui vont dans la description. Pas de texte
+   libre ici : le texte libre ne sert qu'aux prix. Signale les photos petites ou floues.
 
 ### 6. Vente : disponibilité, prix, réglages
 Par l'outil de questions, puis en texte libre pour les montants :
 - **Disponibilité** : « En stock en boutique » (quelles tailles et coloris, combien ?), « Sur commande » (délai à afficher, ex. « Sur
   commande, environ 3 semaines » ; le reprendre tel que l'utilisateur le dit), « Bientôt disponible » (date d'arrivée prévue), ou
-  « Pas de commande pour l'instant ». Commande possible quand le stock est vide : oui par défaut.
+  « Pas de commande pour l'instant ». Commande possible quand le stock est vide : oui par défaut. **Sans prix connu : « Bientôt
+  disponible », jamais « Sur commande »** (consigne de Timothée du 2026-12-01).
 - **Prix TTC par taille** : le coloris ne change pas le prix. Montre le tableau des tailles et demande les prix en une réponse
   (« XS 5290, S 5290, MS 5390… » ou « tout à 4590 »). Propose le prix public du fabricant s'il est connu. Relis-les en tableau avant
   de continuer.
@@ -117,6 +129,9 @@ S'il y a des **precedent** (étape 2) : présente-les (nom, en vente ou non, en 
   de la nouvelle (pas avant : le brouillon est invisible) ;
 - pour chacun : encore en vente (il reste du stock, laisser vendre) ou « plus en vente » (case « Ancien modèle » : ni panier ni devis).
 Recommande « encore en vente » si le produit a du stock, « plus en vente » sinon.
+Un ancien modèle **plus en vente** n'est rangé que dans la catégorie **« Anciens produits » (685)**, aucune autre : dis-le à
+l'utilisateur pour ceux qu'il passe « plus en vente » (le rangement se fait dans l'administration), et si on te demande la fiche d'un
+ancien modèle qui n'est plus vendu, mets `categories: [685]` seulement.
 
 ### 8. Contenus complémentaires
 - **Vidéos (toujours demander)** : montre celles que tu as trouvées (YouTube, Vimeo, chez le fabricant ou sur sa chaîne), puis
@@ -182,6 +197,42 @@ jamais touchés.
 Supprimer une taille ou un coloris supprime ses déclinaisons : signale-le clairement avant d'écrire. Passer d'un produit simple à
 un produit à déclinaisons (ou l'inverse) se fait à la main.
 
+## Agir sur des fiches existantes (n'importe quelle fiche)
+Pour toute fiche du site, même faite à la main ou importée (demande de Timothée du 2026-12-01), sans `fiche.json`. L'API WooCommerce
+(`/wp-json/wc/v3/`) est fermée à ce compte (403, voulu) : tout passe par `client.mjs produits` et `client.mjs action`. Travaille dans
+`Documents/fiches/actions/` (un fichier `action.json` par demande).
+
+1. **Sélection** : `node client.mjs produits --categorie=<identifiant, nom ou adresse> [--ids=1,2] [--adresses=/parapentes/x/,…]
+   [--q=texte] [--statuts=publish,draft] [--exclure=…] [--details]`. Les critères s'additionnent ; la catégorie comprend ses
+   sous-catégories (« /parapentes/en-c/ » = toutes les voiles EN C). Par défaut, les fiches en ligne seulement. `--details` : prix,
+   promo, stock de chaque déclinaison et ventes croisées. Pour trouver un produit par son nom : `--q=auto-stop`.
+   Montre la liste à l'utilisateur (nombre, noms ; signale les anciens modèles) et fais-la valider avant toute action ; ce qu'il
+   veut écarter passe en `exclure`.
+2. **`action.json`** (une action à la fois) :
+   ```json
+   { "action": "ventes_croisees", "selection": { "categorie": "/parapentes/en-c/", "exclure": [] },
+     "ajouter": ["/accessoires/auto-stop-parapente-signaletique/"], "retirer": [] }
+   ```
+   - `ventes_croisees` : `ajouter` et `retirer` (identifiants ou adresses). Les ventes croisées déjà en place sont **gardées**.
+   - `prix` : `"lignes": [{ "prix": 4590 }, { "taille": "M", "prix": 4690, "promo": 4200, "promo_debut": "2026-12-01", "promo_fin": "2026-12-31" }]`.
+     Chaque ligne vise les déclinaisons dont `taille`, `coloris`, `etat` correspondent (critère absent = toutes) ; une ligne plus bas
+     l'emporte. `promo` vide ou 0 : promotion retirée. Prix TTC en euros. Produit simple : une ligne sans critère.
+   - `stock` : `"lignes": [{ "taille": "M", "coloris": "Lou", "quantite": 2 }, { "taille": "S", "commande_sans_stock": false }]` ;
+     `quantite` (le stock devient géré, l'état se déduit) ou `etat_stock` (`instock`, `outofstock`, `onbackorder` : stock non géré),
+     pas les deux ; `commande_sans_stock` : vrai ou faux.
+   - `declinaisons` (une seule fiche, ajout seulement) : `"tailles": ["L"]`, `"coloris": [{ "nom": "Zeno 2 Fire", "couleurs":
+     ["#…", "#…", "#…"], "image_url": "<photo du coloris>" }]`, `"prix_par_taille": { "L": 4790 }`, `"etats": ["neuve"]`, plus
+     `"marque"`, `"modele"` (nom des photos et des coloris). Même logique que la création : taille existante retrouvée (nouvelle :
+     `--confirmer-nouveaux` après accord), coloris propre au produit avec sa pastille (étape 4 bis pour les couleurs), photo du coloris
+     ajoutée en fin de galerie et sur ses déclinaisons. Nouvelles déclinaisons : prix de `prix_par_taille`, sinon celui de la même
+     taille ; poids et commande sans stock repris de la même taille ; stock 0. Refusé sur une fiche créée par la skill : là, on
+     corrige son `fiche.json` et on passe par `modifier`.
+3. **Toujours l'essai d'abord** : `node client.mjs action action.json --essai` : les changements prévus fiche par fiche (avant ->
+   après), rien n'est écrit. Résume-les (nombre de fiches touchées, un exemple, les fiches déjà à jour, les avertissements) et
+   demande un oui explicite.
+4. Sur son accord : `node client.mjs action action.json` (avec `--confirmer-nouveaux` seulement après accord). Redis le résultat en
+   deux lignes. Si la sortie contient « ATTENTION, contrôle après envoi », dis-le tout de suite.
+
 ## Format de `fiche.json`
 
 ```json
@@ -204,21 +255,21 @@ un produit à déclinaisons (ou l'inverse) se fait à la main.
   "documents": [{ "url": "https://…/manuel.pdf", "titre": "Manuel d'utilisation" }],
   "criteres": { "homologation": ["d"], "pratiques": ["cross", "competition"], "lignes": ["2"],
                 "protection": [], "container": [], "homologation_sellette": [] },
-  "declinaisons": { "tailles": ["XS", "S", "MS"], "coloris": [{ "nom": "Lou", "couleurs": ["#0037df", "#e53503", "#e8b10c"] }], "etats": ["neuve"] },
+  "declinaisons": { "tailles": ["XS", "S", "MS"], "coloris": [{ "nom": "Zeno 2 Lou", "couleurs": ["#0037df", "#e53503", "#e8b10c"] }], "etats": ["neuve"] },
   "vente": {
     "disponibilite": "commande",
     "delai": "Sur commande, environ 3 semaines",
     "date_arrivee": "",
     "commande_sans_stock": true,
     "prix_par_taille": { "XS": 5290, "S": 5290, "MS": 5390 },
-    "stock": [{ "taille": "MS", "coloris": "Bleu", "quantite": 1 }],
+    "stock": [{ "taille": "MS", "coloris": "Zeno 2 Lou", "quantite": 1 }],
     "tarif_conseille": true,
     "demande_devis": true,
     "remise_pack": 0
   },
   "remplace": { "produits": [2596], "ancien_modele": [] },
   "images": [
-    { "url": "https://…/vue-bleu.png", "coloris": "Bleu" },
+    { "url": "https://…/vue-lou.png", "coloris": "Zeno 2 Lou" },
     { "url": "https://…/en-vol.jpg", "role": "les_deux" },
     { "fichier": "C:/Users/…/detail.jpg", "role": "description" }
   ],
