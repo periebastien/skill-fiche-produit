@@ -15,6 +15,12 @@
 //   node client.mjs modifier <fiche.json> [--essai] [--confirmer-nouveaux] [--garder=cle1,cle2]
 //                                                          modifie sur place la fiche déjà envoyée (brouillon ou publiée) :
 //                                                          seul ce qui change est écrit ; --essai liste les changements
+//   node client.mjs produits [--categorie=…] [--ids=…] [--adresses=…] [--q=…] [--statuts=publish,draft] [--details] [--sortie=f.json]
+//                                                          sélection de fiches existantes (n'importe lesquelles) : liste, et avec
+//                                                          --details déclinaisons, prix, promo, stock, ventes croisées
+//   node client.mjs action <action.json> [--essai] [--confirmer-nouveaux]
+//                                                          action sur des fiches existantes : ventes_croisees, prix, stock,
+//                                                          declinaisons (tailles, coloris) ; --essai : changements prévus, rien écrit
 //
 // Pages locales (planche, coloris) : ouvertes une seule fois dans le navigateur, puis rechargées d'elles-mêmes quand la commande
 // est relancée (pas de nouvel onglet).
@@ -252,6 +258,59 @@ if (commande === 'verifier') {
   fiche.publie_id = fiche.brouillon_id; delete fiche.brouillon_id;
   writeFileSync(chemin, JSON.stringify(fiche, null, 1));
   console.log(`Publiée sur ${nomSite()} : ${donnees.lien}\nÉdition : ${donnees.edition}`);
+} else if (commande === 'produits') {
+  const opt = k => (args.find(a => a.startsWith(`--${k}=`)) || '').slice(k.length + 3);
+  const requete = { categorie: opt('categorie'), ids: opt('ids'), adresses: opt('adresses'), q: opt('q'), statuts: opt('statuts'), exclure: opt('exclure'), details: options.has('--details') ? '1' : '' };
+  const { statut, donnees } = await api('GET', 'produits', null, requete);
+  if (statut !== 200) sortir(`Sélection refusée (${statut}) : ${donnees.message || ''}`);
+  for (const e of donnees.erreurs || []) console.log(`Attention : ${e}`);
+  console.log(`${donnees.nombre} fiche(s) sur ${nomSite()} :`);
+  for (const p of donnees.produits) {
+    console.log(`- ${p.id} ${p.nom} (${p.statut === 'publish' ? 'en ligne' : p.statut}${p.ancien_modele ? ', ancien modèle' : ''}${p.fiche_assistee ? ', créée par la skill' : ''}) ${p.lien}`);
+    if (p.ventes_croisees) console.log(`    ventes croisées : ${p.ventes_croisees.map(x => x.nom).join(', ') || 'aucune'}`);
+    const ligne = x => `${x.prix || 'sans prix'} €${x.promo ? ` (promo ${x.promo} €${x.promo_fin ? ` jusqu'au ${x.promo_fin}` : ''})` : ''}, ${x.stock_gere ? `stock ${x.quantite}` : `stock non géré (${x.etat_stock})`}${x.commande_sans_stock ? ', commande sans stock' : ''}`;
+    if (p.declinaisons) for (const v of p.declinaisons) console.log(`    ${[v.taille, v.coloris, v.etat].filter(Boolean).join(' / ')} : ${ligne(v)}`);
+    else if (p.prix !== undefined) console.log(`    ${ligne(p)}`);
+  }
+  const sortie = opt('sortie');
+  if (sortie) { writeFileSync(sortie, JSON.stringify(donnees, null, 1)); console.log(`Enregistré dans ${sortie}`); }
+} else if (commande === 'action') {
+  const chemin = positions[0];
+  if (!chemin || !existsSync(chemin)) sortir('Usage : action <action.json> [--essai] [--confirmer-nouveaux]');
+  const act = JSON.parse(readFileSync(chemin, 'utf8'));
+  const essai = options.has('--essai');
+  // Photos des nouveaux coloris (« image_url » ou « image_fichier ») : envoyées une fois, identifiant noté dans action.json
+  if (act.action === 'declinaisons' && !essai) {
+    for (const c of act.coloris || []) {
+      if (c.image || !(c.image_url || c.image_fichier)) continue;
+      const corps = { marque: act.marque || '', modele: act.modele || '', nom: act.nom || act.modele || '', coloris: c.nom, rang: 1 };
+      if (c.image_url) corps.url = c.image_url; else corps.donnees = readFileSync(resolve(dirname(resolve(chemin)), c.image_fichier)).toString('base64');
+      const { statut, donnees } = await api('POST', 'image', corps);
+      if (statut !== 200) sortir(`Photo du coloris ${c.nom} refusée (${statut}) : ${donnees.message || ''}`);
+      c.image = donnees.id; writeFileSync(chemin, JSON.stringify(act, null, 1));
+      console.log(`Photo du coloris ${c.nom} reçue : ${donnees.fichier}`);
+    }
+  }
+  const corps = { ...act, essai, confirmer_nouveaux: options.has('--confirmer-nouveaux') };
+  for (const c of corps.coloris || []) { delete c.image_url; delete c.image_fichier; }
+  const { statut, donnees } = await api('POST', 'action', corps);
+  writeFileSync(resolve(dirname(resolve(chemin)), essai ? 'rapport-action-essai.json' : 'rapport-action.json'), JSON.stringify(donnees, null, 1));
+  if (!donnees.fiches) sortir(`Action refusée (${statut}) : ${donnees.message || JSON.stringify(donnees)}`);
+  console.log(`${essai ? "ESSAI, rien n'est écrit. " : (donnees.ecrit ? '' : "RIEN N'EST ÉCRIT (refus). ")}Action « ${donnees.action} » sur ${donnees.nombre} fiche(s) de ${nomSite()} : ${donnees.a_changer} à changer.`);
+  for (const e of donnees.erreurs || []) console.log(`Erreur : ${e}`);
+  for (const a of donnees.avertissements || []) console.log(`Avertissement : ${a}`);
+  if ((donnees.nouveaux?.tailles || []).length) console.log(`Tailles nouvelles sur le site (à faire valider, puis --confirmer-nouveaux) : ${donnees.nouveaux.tailles.join(', ')}`);
+  for (const f of donnees.fiches) {
+    if (!f.changements.length && !f.erreurs.length && !f.avertissements.length) continue;
+    console.log(`\n${f.id} ${f.nom} (${f.statut === 'publish' ? 'en ligne' : f.statut}) ${f.lien}`);
+    for (const c of f.changements) console.log(`  - ${c.quoi} : ${c.avant || '(rien)'}  ->  ${c.apres}`);
+    for (const e of f.erreurs) console.log(`  Erreur : ${e}`);
+    for (const a of f.avertissements) console.log(`  Avertissement : ${a}`);
+    alerteControle(f);
+  }
+  const inchangees = donnees.fiches.filter(f => !f.changements.length).length;
+  if (inchangees) console.log(`\n${inchangees} fiche(s) sans changement (déjà à jour).`);
+  if (statut !== 200) process.exitCode = 1;
 } else {
-  sortir('Commandes : verifier, referentiel, doublons, planche, coloris, envoyer, modifier, publier (voir l\'en-tête de client.mjs).');
+  sortir('Commandes : verifier, referentiel, doublons, planche, coloris, envoyer, modifier, publier, produits, action (voir l\'en-tête de client.mjs).');
 }
