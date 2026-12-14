@@ -20,7 +20,8 @@
 //                                                          --details déclinaisons, prix, promo, stock, ventes croisées
 //   node client.mjs action <action.json> [--essai] [--confirmer-nouveaux]
 //                                                          action sur des fiches existantes : ventes_croisees, prix, stock,
-//                                                          declinaisons (tailles, coloris) ; --essai : changements prévus, rien écrit
+//                                                          declinaisons (tailles, coloris), option (« Sans sac » / « Avec sac ») ;
+//                                                          --essai : changements prévus, rien écrit
 //
 // Pages locales (planche, coloris) : ouvertes une seule fois dans le navigateur, puis rechargées d'elles-mêmes quand la commande
 // est relancée (pas de nouvel onglet).
@@ -245,6 +246,8 @@ if (commande === 'verifier') {
     if ((donnees.anciens_modeles || []).length) console.log(`Anciens modèles à relier : ${donnees.anciens_modeles.map(x => x.nom).join(', ')}`);
     if (dg.length) { console.log('\nGardé tel quel sur le site :'); for (const g of dg) console.log(`- [${g.cle}] ${g.libelle} : ${g.sur_le_site} (${g.raison})`); }
     for (const a of donnees.avertissements || []) console.log(`Avertissement : ${a}`);
+    for (const e of donnees.erreurs || []) console.log(`Erreur : ${e}`);
+    if (donnees.pret === false) console.log("PAS PRÊT : corriger les erreurs ci-dessus (rien ne sera écrit).");
     if (!essai) console.log(`\n${donnees.lien ? `En ligne : ${donnees.lien}\n` : ''}Aperçu : ${donnees.apercu}\nÉdition : ${donnees.edition}`);
     alerteControle(donnees);
   }
@@ -269,7 +272,7 @@ if (commande === 'verifier') {
     console.log(`- ${p.id} ${p.nom} (${p.statut === 'publish' ? 'en ligne' : p.statut}${p.ancien_modele ? ', ancien modèle' : ''}${p.fiche_assistee ? ', créée par la skill' : ''}) ${p.lien}`);
     if (p.ventes_croisees) console.log(`    ventes croisées : ${p.ventes_croisees.map(x => x.nom).join(', ') || 'aucune'}`);
     const ligne = x => `${x.prix || 'sans prix'} €${x.promo ? ` (promo ${x.promo} €${x.promo_fin ? ` jusqu'au ${x.promo_fin}` : ''})` : ''}, ${x.stock_gere ? `stock ${x.quantite}` : `stock non géré (${x.etat_stock})`}${x.commande_sans_stock ? ', commande sans stock' : ''}`;
-    if (p.declinaisons) for (const v of p.declinaisons) console.log(`    ${[v.taille, v.coloris, v.etat].filter(Boolean).join(' / ')} : ${ligne(v)}`);
+    if (p.declinaisons) for (const v of p.declinaisons) console.log(`    ${[v.taille, v.coloris, v.etat, v.option].filter(Boolean).join(' / ')} : ${ligne(v)}`);
     else if (p.prix !== undefined) console.log(`    ${ligne(p)}`);
   }
   const sortie = opt('sortie');

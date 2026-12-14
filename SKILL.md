@@ -117,6 +117,12 @@ Par l'outil de questions, puis en texte libre pour les montants :
 - **Prix TTC par taille** : le coloris ne change pas le prix. Montre le tableau des tailles et demande les prix en une réponse
   (« XS 5290, S 5290, MS 5390… » ou « tout à 4590 »). Propose le prix public du fabricant s'il est connu. Relis-les en tableau avant
   de continuer.
+- **Option à deux prix** (demande de Timothée du 2026-12-14 ; ex. voiles Niviuk « Sans sac » ou « Avec sac ») : demande si le produit
+  se vend avec une option qui change le prix. Si oui : son nom et ses valeurs (reprends ceux des autres fiches de la marque, vus par
+  `produits --q=<marque> --details` : « Option » avec « Sans sac », « Avec sac » chez Niviuk), puis l'**écart en euros** de chaque
+  valeur par rapport aux prix par taille (« Avec sac : +190 € » ; le prix du sac dépend de la marque, ne le devine jamais). Les prix
+  par taille sont alors ceux de la valeur sans écart. Relis le tableau taille x valeur avant de continuer. Stock en boutique : dis pour
+  chaque quantité sa valeur (« 1 en 22 Rouge avec sac »). Démo et occasion ne reçoivent qu'une valeur (`demo_occasion`).
 - **Réglages** (une question à choix multiples) : « Tarif public conseillé » affiché (oui en général), bouton « Demander mon devis »
   (oui en général), et pour une voile, une sellette, un secours ou un casque : **remise si le produit est vendu dans un pack**
   (en %, 0 par défaut).
@@ -215,8 +221,10 @@ Pour toute fiche du site, même faite à la main ou importée (demande de Timoth
    ```
    - `ventes_croisees` : `ajouter` et `retirer` (identifiants ou adresses). Les ventes croisées déjà en place sont **gardées**.
    - `prix` : `"lignes": [{ "prix": 4590 }, { "taille": "M", "prix": 4690, "promo": 4200, "promo_debut": "2026-12-01", "promo_fin": "2026-12-31" }]`.
-     Chaque ligne vise les déclinaisons dont `taille`, `coloris`, `etat` correspondent (critère absent = toutes) ; une ligne plus bas
-     l'emporte. `promo` vide ou 0 : promotion retirée. Prix TTC en euros. Produit simple : une ligne sans critère.
+     Chaque ligne vise les déclinaisons dont `taille`, `coloris`, `etat` et `option` correspondent (critère absent = toutes) ; une
+     ligne plus bas l'emporte. `promo` vide ou 0 : promotion retirée. Prix TTC en euros. Produit simple : une ligne sans critère.
+     **Fiche à option** (« Sans sac » / « Avec sac », voir `produits --details`) : donne toujours `option` dans la ligne
+     (`{ "taille": "20", "option": "Sans sac", "prix": 4440 }`), sinon le même prix part sur les deux valeurs. Même chose pour `stock`.
    - `stock` : `"lignes": [{ "taille": "M", "coloris": "Lou", "quantite": 2 }, { "taille": "S", "commande_sans_stock": false }]` ;
      `quantite` (le stock devient géré, l'état se déduit) ou `etat_stock` (`instock`, `outofstock`, `onbackorder` : stock non géré),
      pas les deux ; `commande_sans_stock` : vrai ou faux.
@@ -226,7 +234,25 @@ Pour toute fiche du site, même faite à la main ou importée (demande de Timoth
      `--confirmer-nouveaux` après accord), coloris propre au produit avec sa pastille (étape 4 bis pour les couleurs), photo du coloris
      ajoutée en fin de galerie et sur ses déclinaisons. Nouvelles déclinaisons : prix de `prix_par_taille`, sinon celui de la même
      taille ; poids et commande sans stock repris de la même taille ; stock 0. Refusé sur une fiche créée par la skill : là, on
-     corrige son `fiche.json` et on passe par `modifier`.
+     corrige son `fiche.json` et on passe par `modifier`. Fiche à option : chaque nouvelle taille ou coloris reçoit toutes les
+     valeurs ; `prix_par_taille` est le prix de la valeur la moins chère (« Sans sac »), l'écart des autres est celui déjà constaté sur
+     la fiche (sinon donne `"ecarts": { "Avec sac": 190 }`) ; vérifie les prix dans l'essai.
+   - `option` (demande de Timothée du 2026-12-14 ; **une ou plusieurs fiches**, faites à la main ou importées) : ajoute une option à
+     deux prix ou plus, ex. voiles Niviuk avec ou sans sac :
+     ```json
+     { "action": "option", "selection": { "ids": [7976, 6956] }, "nom": "Option", "valeurs": ["Sans sac", "Avec sac"],
+       "actuelles": "Avec sac", "ecarts": { "Sans sac": -190 } }
+     ```
+     `nom` et `valeurs` : ceux des autres fiches de la marque (Niviuk : « Option », « Sans sac », « Avec sac »). `actuelles` : la valeur
+     que prennent les déclinaisons existantes (leur stock, leurs photos et leurs coloris restent). `ecarts` : pour **chaque** autre
+     valeur, le montant ajouté au prix actuel, signé (« -190 » si elle est moins chère ; 0 si même prix) ; un écart sur `actuelles`
+     change aussi le prix des déclinaisons existantes. Le prix d'un sac dépend de la marque : demande-le, ne le devine jamais.
+     Effet : une déclinaison neuve créée pour chaque taille, coloris et autre valeur (prix actuel + écart, stock 0) ; toutes les
+     neuves en « Autoriser, mais avec notification client » ; la fiche s'ouvre sur la valeur la moins chère (celle de la carte).
+     **Démo et occasion** (pièces uniques) : valeur `actuelles`, prix, promo, stock gardés, pas de copie. **Packs** dont la fiche est
+     le produit principal : limités à la valeur `actuelles` (règle « Option : Avec sac » des déclinaisons permises). Fiche déjà
+     déclinée sous ce nom : rien à faire (signalé). Fiche créée par la skill : refusée, on ajoute `declinaisons.option` (avec
+     `actuelles`) à son `fiche.json` puis `modifier`.
 3. **Toujours l'essai d'abord** : `node client.mjs action action.json --essai` : les changements prévus fiche par fiche (avant ->
    après), rien n'est écrit. Résume-les (nombre de fiches touchées, un exemple, les fiches déjà à jour, les avertissements) et
    demande un oui explicite.
@@ -290,7 +316,12 @@ Pour toute fiche du site, même faite à la main ou importée (demande de Timoth
 - `marque` : nom de la marque du référentiel (« GIN » est retrouvé pour « Gin Gliders »).
 - `criteres` : `slug` du référentiel ; `protection`, `container`, `homologation_sellette` pour les sellettes seulement. Vide si la
   source ne le dit pas.
-- `declinaisons` : le serveur crée toutes les combinaisons taille x coloris x état. Coloris : `nom` du fabricant et `couleurs`
+- `declinaisons.option` (facultatif, une seule) : `{ "nom": "Option", "valeurs": ["Sans sac", "Avec sac"], "ecarts": { "Avec sac": 190 },
+  "demo_occasion": "Avec sac" }`. Prix d'une déclinaison = `vente.prix_par_taille` + écart de sa valeur (valeur sans écart : 0).
+  `vente.stock` dit alors l'`option` de chaque quantité. `demo_occasion` : seule valeur des démos et occasions (défaut : la
+  première). Ajoutée par `modifier` à une fiche déjà envoyée : `"actuelles": "Avec sac"` (valeur des déclinaisons existantes, qui
+  gardent leur stock). Une fiche déjà déclinée doit garder son option dans `fiche.json`, sinon `modifier` refuse.
+- `declinaisons` : le serveur crée toutes les combinaisons taille x coloris x état (x valeurs de l'option). Coloris : `nom` du fabricant et `couleurs`
   validées à l'étape 4 bis (1 à 3 codes hexadécimaux) ; le serveur crée le coloris propre au produit et sa pastille (image à bandes
   pour une voile). `id` d'un coloris existant seulement si l'utilisateur le demande. Sans taille ni coloris : omettre (produit simple,
   `vente.prix` au lieu de `prix_par_taille`).
